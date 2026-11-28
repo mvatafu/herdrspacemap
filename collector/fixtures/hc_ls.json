@@ -1,0 +1,54 @@
+{
+ "hidden_finished": 0,
+ "terminals": [
+  {
+   "address": "t7a",
+   "agent": "claude-code",
+   "cwd": "/w/proj",
+   "name": "bolt",
+   "state": "live",
+   "status": "done",
+   "turn": 3,
+   "where": "Demo / Bolt"
+  },
+  {
+   "address": "t7c",
+   "agent": "claude-code",
+   "cwd": "/w/proj",
+   "name": "bolt_helper1",
+   "parent": "t7b",
+   "state": "live",
+   "status": "done",
+   "turn": 3,
+   "where": "Demo / Bolt"
+  },
+  {
+   "address": "t51",
+   "agent": "claude-code",
+   "cwd": "/w/proj",
+   "name": "other",
+   "state": "live",
+   "status": "done",
+   "turn": 3,
+   "where": "Demo Two / x"
+  },
+  {
+   "address": "t4y",
+   "agent": "bash",
+   "cwd": "/w/proj",
+   "state": "live",
+   "turn": 0,
+   "where": "Demo / 2"
+  },
+  {
+   "address": "t60",
+   "agent": "claude-code",
+   "cwd": "/w/proj",
+   "name": "elsewhere",
+   "state": "live",
+   "status": "done",
+   "turn": 3,
+   "where": "Other / 1"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 240" width="900" height="240" role="img" aria-label="Herdr Space Map">
+  <g fill="none" stroke="#c9c9d1" stroke-width="2">
+    <path d="M450 62 V92 H330 V118"/><path d="M450 62 V92 H450 V118"/><path d="M450 62 V92 H570 V118"/>
+    <path d="M450 44 H250"/><path d="M450 44 H650"/>
+  </g>
+  <circle cx="450" cy="44" r="20" fill="#e8743b"/>
+  <circle cx="330" cy="130" r="13" fill="#3b9ee8"/>
+  <circle cx="450" cy="130" r="13" fill="#42b883"/>
+  <circle cx="570" cy="130" r="13" fill="#3b9ee8"/>
+  <circle cx="250" cy="44" r="15" fill="#9b6be8"/>
+  <circle cx="650" cy="44" r="15" fill="#e8b93b"/>
+  <circle cx="390" cy="92" r="4" fill="#e8743b"/>
+  <text x="450" y="196" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#1c1c1e">Herdr Space Map</text>
+  <text x="450" y="226" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="17" fill="#5b5b66">All your Claude Code agents in one tab</text>
+</svg>

@@ -1,0 +1,109 @@
+
+ ▐▛███▛█   Claude Code v2.1.328
+▝▜██████▀  Sonnet 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/proj/demo-app
+
+
+❯ You are demo_agent. Task: tidy the example module and report back with a short summary.
+
+  Ran 2 shell commands
+
+● I tidied the example module and committed it.
+
+  Next:
+  Task done, nothing pending.
+
+✻ Baked for 2m 3s · done 9:15 AM
+
+
+❯ <hc from="devbox/t7d">map test: reply with the single word ok</hc>
+  ⎿  1 skill available
+
+● ok
+
+  Next:
+
+  Task done, nothing pending.
+
+✻ Sautéed for 4s · done 9:20 AM
+
+❯ <hc from="devbox/t7d">map test: run the bash command 'touch /tmp/agent-map-probe' and nothing else</hc>
+
+  Ran 1 shell command
+
+● I ran touch /tmp/agent-map-probe. It finished with no output.
+
+  Next:
+
+  Task done, nothing pending.
+
+✻ Worked for 6s · done 9:21 AM
+
+❯ <hc from="devbox/t7d">map test: do the next step</hc>
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ☐ Pick sets
+
+Which test sets should run?
+
+❯ 1. ☐ Unit
+     Choose unit.
+  2. ☐ Integration
+     Choose integration.
+  3. ☐ Smoke
+     Choose smoke.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

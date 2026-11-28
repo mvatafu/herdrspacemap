@@ -1,0 +1,11 @@
+.venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+mod/collector_text.js
+.superpowers/
+mod/gpui-kit.d.ts
+mod/jsconfig.json
+mod/ui/gpui-kit.d.ts
+mod/ui/jsconfig.json
+.DS_Store

@@ -1,0 +1,12 @@
+{"type": "user", "timestamp": "2026-11-21T10:00:00.000Z", "message": {"role": "user", "content": "Split the task"}, "origin": {"kind": "human"}}
+{"type": "assistant", "timestamp": "2026-11-21T10:00:01.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "On it"}, {"type": "tool_use", "id": "u1", "name": "Bash", "input": {"command": "hc send bolt_helper1 \"do A\""}}], "stop_reason": null}}
+{"type": "user", "timestamp": "2026-11-21T10:00:02.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "u1", "content": "ok"}]}, "toolUseResult": {"stdout": "{\"started\":true}", "stderr": ""}}
+{"type": "assistant", "timestamp": "2026-11-21T10:00:03.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Plan sent."}], "stop_reason": "end_turn"}}
+{"type": "user", "timestamp": "2026-11-21T10:00:04.000Z", "message": {"role": "user", "content": "<hc from=\"t7c bolt_helper1\">A done</hc>"}, "origin": {"kind": "human"}}
+{"type": "assistant", "timestamp": "2026-11-21T10:00:05.000Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "u2", "name": "Read", "input": {"file_path": "/r/x.py"}}], "stop_reason": null}}
+{"type": "user", "timestamp": "2026-11-21T10:00:07.000Z", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "u2", "content": "print(1)"}]}, "toolUseResult": "print(1)"}
+{"type": "assistant", "timestamp": "2026-11-21T10:00:08.000Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "Noted"}], "stop_reason": "end_turn"}}
+{"type": "user", "timestamp": "2026-11-21T10:00:09.000Z", "message": {"role": "user", "content": "<task-notification>job finished</task-notification>"}}
+{"type": "user", "timestamp": "2026-11-21T10:00:10.000Z", "message": {"role": "user", "content": "meta caveat text"}, "isMeta": true}
+{"type": "user", "timestamp": "2026-11-21T10:00:11.000Z", "message": {"role": "user", "content": "subagent chatter"}, "isSidechain": true}
+{"type": "user", "timestamp": "2026-11-21T10:00:12.000Z", "message": {"role": "user", "content": "from a peer"}, "origin": {"kind": "peer"}}
