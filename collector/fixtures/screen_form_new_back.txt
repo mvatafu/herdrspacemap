@@ -1,0 +1,13 @@
+● ok
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Toppings ✔   Size ✔   Submit
+
+  Which size do you want?
+  ❯ 1. Small ✔
+       Small
+    2. Large
+       Large
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

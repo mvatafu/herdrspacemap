@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStore, applyPoll, rowsFor, addPending, settlePending, markRead, settleFirstPoll } from "./store.js";
+import { pageTitle, pageAnswer } from "./compose.js";
 
 const ev = (seq, type, agent, extra = {}) => ({ seq, type, agent, addr: "t" + agent, ts: "2026-01-01T00:00:0" + (seq % 10) + "Z", ...extra });
 const poll = (events, agents = []) => ({ seq: events.length ? events[events.length - 1].seq : 0, events, agents });
@@ -251,4 +252,68 @@ test("pending matches its user_msg even when whitespace inside differs (pasted t
   settlePending(s, id, { ok: true });
   applyPoll(s, poll([ev(1, "user_msg", "a", { text: "set'    $filter eq\n'x'    and y" })]));
   assert.deepEqual(rowsFor(s, "all", null).map((r) => r.type), ["user_msg"]);
+});
+
+const TABS = ["Colour", "Size"];
+const page = (seq, title, o = {}, agent = "a") => ev(seq, "blocked", agent, { blocked: { kind: "question", title, body: title + "?", options: ["x", "y"], tabs: TABS, ...o } });
+const cards = (s) => rowsFor(s, "all", null).filter((r) => r.type === "blocked");
+
+test("the pages of one form share one box, at the newest place", () => {
+  const s = createStore();
+  applyPoll(s, poll([page(1, "Colour")]));
+  const first = cards(s)[0];
+  applyPoll(s, poll([ev(2, "reply", "b", { text: "hi" }), page(3, "Size")]));
+  assert.deepEqual(cards(s).map((r) => r.title), ["Size"]);
+  assert.equal(rowsFor(s, "all", null).at(-1).title, "Size");
+  first.answered = "you chose: 1. x"; // the keys' result may land after the next page was seen
+  assert.deepEqual(cards(s)[0].steps.map((r) => [r.title, r.answered]), [["Colour", "you chose: 1. x"]]);
+  applyPoll(s, poll([page(4, "Submit your answers?", { kind: "submit", body: "Colour: x" })]));
+  assert.deepEqual(cards(s)[0].steps.map((r) => r.title), ["Colour", "Size"]);
+  applyPoll(s, poll([page(5, "Colour")])); // went back
+  assert.deepEqual(cards(s)[0].steps.map((r) => r.title), ["Size"]);
+});
+
+test("a half-drawn screen between two pages does not split the box", () => {
+  const s = createStore();
+  applyPoll(s, poll([page(1, "Colour"), ev(2, "blocked", "a", { blocked: { kind: "unknown", title: "", options: [] } }), page(3, "Size")]));
+  assert.deepEqual(cards(s).map((r) => r.title), ["Size"]);
+});
+
+test("another form, another agent or a card without tabs gets its own box", () => {
+  const s = createStore();
+  applyPoll(s, poll([page(1, "Colour"), page(2, "Size", {}, "b"), page(3, "Pet", { tabs: ["Pet", "Food"] })]));
+  assert.equal(cards(s).length, 3);
+  applyPoll(s, poll([page(4, "Food", { tabs: undefined }), page(5, "Drink", { tabs: undefined })]));
+  assert.equal(cards(s).length, 5);
+});
+
+test("the same form asked again after it was submitted or closed gets its own box", () => {
+  const s = createStore();
+  applyPoll(s, poll([page(1, "Submit your answers?", { kind: "submit" })]));
+  cards(s)[0].answered = "you chose: 1. Submit answers";
+  applyPoll(s, poll([page(2, "Colour")]));
+  assert.equal(cards(s).length, 2);
+  cards(s)[1].answered = "you chose: 1. x";
+  applyPoll(s, poll([ev(3, "unblocked", "a"), page(4, "Colour")]));
+  assert.equal(cards(s).length, 3);
+});
+
+test("a form finished in its tab keeps its box when a page was answered here", () => {
+  const s = createStore();
+  applyPoll(s, poll([page(1, "Colour")]));
+  cards(s)[0].answered = "you chose: 1. x";
+  applyPoll(s, poll([page(2, "Size"), ev(3, "unblocked", "a")]));
+  assert.equal(cards(s).length, 1);
+});
+
+test("a multi-select re-read with ticks (no title then) keeps its name and answer in the box", () => {
+  const s = createStore();
+  const body = "Which?", kind = "multi";
+  applyPoll(s, poll([page(1, "Colour", { kind, body })]));
+  const first = cards(s)[0];
+  applyPoll(s, poll([page(2, "", { kind, body, checked: [0] })]));
+  first.answered = "you chose: x";
+  assert.equal(pageTitle(cards(s)[0]), "Colour");
+  applyPoll(s, poll([page(3, "Size")]));
+  assert.deepEqual(cards(s)[0].steps.map((r) => [pageTitle(r), pageAnswer(r)]), [["Colour", "you chose: x"]]);
 });

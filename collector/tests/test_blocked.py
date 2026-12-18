@@ -195,3 +195,64 @@ def test_finished_background_jobs_end_from_their_output_file(tmp_path):
     assert all(e["type"] == "action_end" and e["ms"] == 5000 and e["agent"] == "w" for e in evs)
     assert sorted(st["bg_open"]) == ["d", "e"] and sorted(st["bg"]) == ["d", "e"]
     assert C.end_finished_bg({}, "w", "t1", "2026-11-21T10:00:05Z") == []
+
+
+# ---- multi-question forms, recorded from Claude Code 2.1.336 (old) and 2.1.352 (new)
+
+def form(name):
+    b = parse_blocked(read("screen_" + name + ".txt"))
+    return b
+
+def test_new_format_questions():
+    b = form("form_new_first")
+    assert (b["kind"], b["title"], b["body"]) == ("question", "Colour", "Which colour do you want?")
+    assert b["options"] == ["Red", "Green", "Blue"]
+    b = form("form_new_single")
+    assert (b["kind"], b["title"], b["options"]) == ("question", "Pet", ["Cat", "Dog"])
+
+def test_form_question_revisited_drops_the_tick():
+    for n in ("form_new_back", "form_old_back"):
+        b = form(n)
+        assert (b["kind"], b["title"], b["options"]) == ("question", "", ["Small", "Large"]), n
+
+def test_multi_select():
+    for n, checked, done in (("form_new_multi", [0, 2], ["right"]), ("form_old_multi", [0], ["right"])):
+        b = form(n)
+        assert (b["kind"], b["options"]) == ("multi", ["Cheese", "Olives", "Basil"]), n
+        assert b["checked"] == checked and b["done"] == done and b["body"] == "Which toppings do you want?"
+    a, o = form("form_new_multi_alone"), form("form_old_multi_alone")
+    assert (a["title"], a["options"], a["checked"], a["done"]) == ("Fruit", ["Apple", "Pear", "Fig"], [], ["right", "enter"])
+    assert (o["title"], o["options"], o["checked"], o["done"]) == ("Fruit", ["Apple", "Pear", "Fig"], [], ["right"])
+
+def test_submit_page():
+    for n in ("form_new_submit", "form_old_submit"):
+        b = form(n)
+        assert (b["kind"], b["options"]) == ("submit", ["Submit answers", "Cancel"]), n
+        assert "Green" in b["body"] and "Small" in b["body"] and "Cheese, Basil" in b["body"]
+
+def test_forms_fail_closed():
+    for n in ("form_new_first", "form_new_multi", "form_new_submit", "form_old_multi", "form_old_submit"):
+        s = read("screen_" + n + ".txt")
+        assert parse_blocked(s.replace("❯ 1.", "  1."))["kind"] == "unknown", n         # no cursor
+        assert parse_blocked(s.replace("  2. ", "  7. "))["kind"] == "unknown", n       # numbers do not run
+        assert parse_blocked(s.rstrip() + "\n\n● more output\n")["kind"] == "unknown", n  # not the bottom of the screen
+    assert parse_blocked(read("screen_form_new_first.txt").replace("esc to cancel", "x to cancel"))["kind"] == "unknown"
+
+def test_new_permission_prompt():
+    b = form("permission_new")
+    assert (b["kind"], b["title"], b["cursor"], len(b["options"])) == ("permission", "Do you want to proceed?", 0, 4)
+    assert "touch probe-file.txt" in b["body"]
+
+def test_submit_page_key_follows_the_answers():
+    b = form("form_new_submit")
+    assert C._blocked_key(b) != C._blocked_key({**b, "body": b["body"].replace("Green", "Red")})
+    m = form("form_new_multi")
+    assert C._blocked_key(m) == C._blocked_key({**m, "checked": []})   # a tick is not a new prompt
+
+def test_every_page_of_a_form_names_the_same_tabs():
+    for lay in ("new", "old"):
+        for n in ("multi", "submit"):
+            assert form(f"form_{lay}_{n}")["tabs"] == ["Colour", "Size", "Toppings"], (lay, n)
+        assert form(f"form_{lay}_back")["tabs"] == ["Toppings", "Size"]
+    assert form("form_new_first")["tabs"] == ["Colour", "Size", "Toppings"]
+    assert "tabs" not in form("form_new_single")

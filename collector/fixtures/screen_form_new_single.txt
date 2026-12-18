@@ -1,0 +1,13 @@
+● ok
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Pet
+
+  Which pet do you want?
+  ❯ 1. Cat
+       Cat
+    2. Dog
+       Dog
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

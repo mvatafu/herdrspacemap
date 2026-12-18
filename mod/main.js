@@ -3,7 +3,7 @@ import { h_flex, v_flex, ScrollHandle, TextareaState, h_resizable, v_resizable, 
 import { exec, hc, run, nextCommand, props as hostProps, spaces, panes, terminals, theme, checking, shared, setShared, openOverlay } from "herdr";
 import { COLLECTOR_B64, COLLECTOR_VERSION } from "./collector_text.js";
 import { createStore, applyPoll, settleFirstPoll, markRead, addPending, settlePending, addNote, clearAgentFeed, clearAllFeed, restoreLine, applyLocalRewind } from "./logic/store.js";
-import { answerKeys, answerGate, hcAddress, answeredText } from "./logic/compose.js";
+import { rowKeys, answerGate, hcAddress, answeredText, answeredMulti, toggled, polledPrompt } from "./logic/compose.js";
 import { buildSendArgv, sendError, skippedLine, cycleNext, planSend, planLine, lineHint, draftCheck, keysArgv, shellArgv, shellOutcome, shellExecTimeout, inFlight, parseCwd, capOutput, shellRowText } from "./logic/send.js";
 import { markSent, dropWorking, sweepWorking, hasWorking, peekAddrs, applyPeek, prunePeek, adoptWorking, lastMessageAt, liveStatus } from "./logic/working.js";
 import { filterAgent } from "./logic/filters.js";
@@ -961,8 +961,14 @@ export default class AgentMap extends View {
   }
 
   // Clicking an option only changes the pick; nothing is sent.
-  choose(key, i, cx) {
-    this.pick.set(key, i);
+  // The picked option's index; for a multi-select the ticked indexes (what the screen shows until the person changes it).
+  picked(row) {
+    if (row.kind === "multi") return this.pick.get(row.key) ?? polledPrompt(this.store, row.addr)?.checked ?? row.checked ?? [];
+    return this.pick.get(row.key) ?? 0;
+  }
+
+  choose(row, i, cx) {
+    this.pick.set(row.key, row.kind === "multi" ? toggled(this.picked(row), i) : i);
     cx.notify();
   }
 
@@ -982,8 +988,8 @@ export default class AgentMap extends View {
       }
       return;
     }
-    const idx = this.pick.get(row.key) ?? 0;
-    const keys = answerKeys(row.kind, idx, (row.options || []).length, row.cursor);
+    const idx = this.picked(row);
+    const keys = rowKeys(row, idx, polledPrompt(this.store, row.addr));
     if (!keys.length) return;
     this.answerState.set(row.key, { busy: true });
     cx.notify();
@@ -998,7 +1004,7 @@ export default class AgentMap extends View {
       if (err) this.answerState.set(row.key, { error: err });
       else {
         this.answerState.delete(row.key);
-        row.answered = answeredText(idx, row.options);
+        row.answered = row.kind === "multi" ? answeredMulti(idx, row.options) : answeredText(idx, row.options);
       }
       if (this.alive) cx.notify();
     });

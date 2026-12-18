@@ -33,7 +33,7 @@ test("hcAddress", () => {
   assert.equal(hcAddress(null, "t7"), "t7");
 });
 
-import { answerKeys, answerHint, answeredText, answerGate } from "./compose.js";
+import { answerKeys, answerHint, answeredText, answerGate, multiKeys, rowKeys, toggled, answeredMulti, formPlace } from "./compose.js";
 
 test("answerKeys: question sends the bare digit", () => {
   assert.deepEqual(answerKeys("question", 1, 3), ["2"]);
@@ -129,4 +129,52 @@ test("answerGate: permission prompt", () => {
   assert.deepEqual(answerGate(s, last(s), live), { ok: true, reason: "" });
   const moved = setup([{ seq: 1, type: "blocked", agent: "bolt", addr: "t4", ts: "2026-01-01T00:00:00Z", blocked: { ...p, raw: [] } }], { ...p, cursor: 1 });
   assert.equal(answerGate(moved, last(moved), live).ok, false);
+});
+
+test("answerKeys: the submit page takes the bare digit", () => {
+  assert.deepEqual(answerKeys("submit", 0, 2), ["1"]);
+  assert.deepEqual(answerKeys("submit", 1, 2), ["2"]);
+});
+
+test("multiKeys: toggles only what differs from the screen, then moves on", () => {
+  assert.deepEqual(multiKeys([0, 2], [], 3, ["right"]), ["1", "3", "right"]);
+  assert.deepEqual(multiKeys([1], [0, 1], 3, ["right", "enter"]), ["1", "right", "enter"]);
+  assert.deepEqual(multiKeys([0], [0], 3, ["right"]), ["right"]);
+  assert.deepEqual(multiKeys([], [0], 3, ["right"]), []);        // nothing ticked: nothing to send
+  assert.deepEqual(multiKeys([3], [], 3, ["right"]), []);
+  assert.deepEqual(multiKeys([0], [], 3, undefined), []);
+});
+
+test("rowKeys: uses the ticks of the latest poll", () => {
+  const row = { kind: "multi", options: ["A", "B"], checked: [], done: ["right"] };
+  assert.deepEqual(rowKeys(row, [0, 1], { checked: [0] }), ["2", "right"]);
+  assert.deepEqual(rowKeys({ kind: "question", options: ["A", "B"] }, 1, null), ["2"]);
+});
+
+test("toggled / answeredMulti", () => {
+  assert.deepEqual(toggled([0, 2], 1), [0, 1, 2]);
+  assert.deepEqual(toggled([0, 2], 0), [2]);
+  assert.equal(answeredMulti([0, 2], ["A", "B", "C"]), "you chose: A, C");
+});
+
+test("answerGate: multi ignores ticks, submit needs the same answers on screen", () => {
+  const mk = (row, polled) => ({ rows: [{ type: "blocked", addr: "t4", title: "", ...row }], agents: [{ addr: "t4", blocked: { title: "", ...polled } }] });
+  const on = [{ addr: "t4", status: "blocked" }];
+  const m = { kind: "multi", options: ["A", "B"], checked: [], done: ["right"], body: "q" };
+  let s = mk(m, { ...m, checked: [1] });
+  assert.equal(answerGate(s, s.rows[0], on).ok, true);
+  const r = { kind: "submit", options: ["Submit answers", "Cancel"], body: "Size: Small" };
+  s = mk(r, r);
+  assert.equal(answerGate(s, s.rows[0], on).ok, true);
+  s = mk(r, { ...r, body: "Size: Large" });
+  assert.equal(answerGate(s, s.rows[0], on).ok, false);
+});
+
+test("formPlace: which question of a form this is", () => {
+  const tabs = ["Colour", "Size"];
+  assert.equal(formPlace({ kind: "question", title: "Size", tabs }), "question 2 of 2");
+  assert.equal(formPlace({ kind: "question", title: "", tabs }), "");
+  assert.equal(formPlace({ kind: "submit", title: "Colour", tabs }), "");
+  assert.equal(formPlace({ kind: "multi", title: "Fruit", tabs: ["Fruit"] }), "");
+  assert.equal(formPlace({ kind: "question", title: "Pet" }), "");
 });

@@ -1,0 +1,16 @@
+● ok
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruit do you want?
+  ❯ 1. [ ] Apple
+           Apple
+    2. [ ] Pear
+           Pear
+    3. [ ] Fig
+           Fig
+    4. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel

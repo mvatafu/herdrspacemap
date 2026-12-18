@@ -1,0 +1,16 @@
+● ok
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Colour  ☒ Size  ☒ Toppings  ✔ Submit  →
+
+Review your answers
+
+ ● Which colour do you want?
+   → Green
+ ● Which size do you want?
+   → Small
+ ● Which toppings do you want?
+   → Cheese, Basil
+
+❯ 1. Submit answers
+  2. Cancel

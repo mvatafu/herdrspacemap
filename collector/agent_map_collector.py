@@ -3,7 +3,7 @@ import os
 import re
 import shlex
 
-VERSION = "34"
+VERSION = "36"
 
 _SEPARATORS = {";", "&", "&&", "|", "||", "\n", "(", ")", "|&", ";;"}
 _HEREDOC_RE = re.compile(
@@ -980,11 +980,17 @@ def _unknown(screen):
 _PERM_OPT_RE = re.compile(r"\A ?(❯ |  )(\d+)\. (\S.*?)\s*\Z")
 
 
+# A permission prompt's footer: "Esc to cancel · Tab to amend", or since 2.1.34x "tab to amend · … · esc to cancel".
+def _perm_footer(line):
+    t = line.strip()
+    return t.startswith("Esc to cancel") or (t.startswith("tab to amend · ") and t.endswith("esc to cancel"))
+
+
 def parse_permission(screen):
     """A tool permission prompt: a question line ending in "?", numbered options with one cursor, then the
     "Esc to cancel" footer. The body is what sits between the dialog's top rule and the question. -> dict | None"""
     lines = (screen or "").splitlines()
-    feet = [i for i, l in enumerate(lines) if l.strip().startswith("Esc to cancel")]
+    feet = [i for i, l in enumerate(lines) if _perm_footer(l)]
     if not feet:
         return None
     f = feet[-1]
@@ -1017,11 +1023,139 @@ def parse_permission(screen):
             "options": [m.group(3) for m in opts], "cursor": cursor[0], "raw": []}
 
 
+# ---- question forms (several questions with tabs, multi-select, the submit page). Claude Code has two layouts:
+# old  "←  ☒ A  ☐ B  ✔ Submit  →", options at column 0, a "Chat about this" item under a rule
+# new  "  Ask  A ✔   B   Submit" or "  Ask · A", everything indented by two, "Type something else" last
+_NEW_FOOT_RE = re.compile(r"\A↑/↓ to navigate · (?:←/→ to switch · )?"
+                          r"(?:enter to select|space to toggle|enter to confirm) · esc to cancel\Z")
+_NEW_ONE_RE = re.compile(r"\A  Ask · (\S.*?)\s*\Z")
+_NEW_TABS_RE = re.compile(r"\A  Ask  (\S.*\S)   Submit\s*\Z")
+_MULTI_RE = re.compile(r"\A\[([ ✔])\] (\S.*)\Z")
+_MULTI_END_RE = re.compile(r"\A(?:❯ |  )   (?:Next|Submit)\Z")
+_SUBMIT = ["Submit answers", "Cancel"]
+
+
+def _form_head(line):
+    """-> (new layout, [(tab title, answered)], has tabs) or None."""
+    m = _NEW_ONE_RE.match(line)
+    if m:
+        return True, [(m.group(1), False)], False
+    m = _NEW_TABS_RE.match(line)
+    if m:
+        return True, [(t[:-2], True) if t.endswith(" ✔") else (t, False) for t in m.group(1).split("   ")], True
+    m = _TABS_RE.match(line)
+    if not m:
+        return None
+    tabs = [_TAB_RE.match(t) for t in re.split(r"\s{2,}", m.group(1))]
+    if len(tabs) < 2 or not all(tabs) or (tabs[-1].group(1), tabs[-1].group(2)) != ("✔", "Submit") \
+            or any(t.group(1) == "✔" for t in tabs[:-1]):
+        return None
+    return False, [(t.group(2), t.group(1) == "☒") for t in tabs[:-1]], True
+
+
+def parse_form(screen):
+    """The question form at the bottom of the screen, else None (anything not recognised whole is None).
+
+    kind "question": a digit answers it. kind "multi": digits toggle ("checked": ticked options), then the
+    "done" keys leave it. kind "submit": the last page, a digit picks Submit answers or Cancel.
+    "tabs": the titles of all the form's questions, the same on each of its pages."""
+    lines = [l.rstrip() for l in (screen or "").splitlines()]
+    while lines and not lines[-1]:
+        lines.pop()
+    h = next((i for i in range(len(lines) - 1, 0, -1)
+              if _form_head(lines[i]) and lines[i - 1] and set(lines[i - 1]) == {"─"}), None)
+    if h is None:
+        return None
+    new, tabs, tabbed = _form_head(lines[h])
+    whole = {"tabs": [t for t, _ in tabs]} if tabbed else {}
+    block = lines[h + 1:]
+    # below a full-width rule of the old layout there may be one more rule, the dialog's own bottom edge
+    while block and (not block[-1] or set(block[-1]) == {"─"}):
+        block.pop()
+    foot = bool(block) and bool(_NEW_FOOT_RE.match(block[-1].strip()) if new else block[-1].strip() in _FOOTERS)
+    if foot:
+        block.pop()
+    elif new:
+        return None
+    if new:
+        if any(l and not l.startswith("  ") for l in block):
+            return None
+        block = [l[2:] for l in block]
+    k = next((i for i, l in enumerate(block) if _OPT_RE.match(l)), None)
+    if k is None:
+        return None
+    body, rest = [l for l in block[:k] if l], block[k:]
+    opts, cursors, rules, ended = [], 0, 0, False
+    for l in rest:
+        m = _OPT_RE.match(l)
+        if m:
+            if int(m.group(2)) != len(opts) + 1:
+                return None
+            cursors += m.group(1) == "❯ "
+            opts.append((m.group(3), rules))
+        elif _MULTI_END_RE.match(l) and opts and _MULTI_RE.match(opts[-1][0]) and not ended:
+            ended = True
+            cursors += l.startswith("❯")
+        elif l and set(l) == {"─"}:
+            rules += 1
+        elif l and not (_DESC_RE.match(l) or re.match(r"\A {9}\S", l)):
+            return None
+    if not body or cursors != 1:
+        return None
+    labels = [l for l, _ in opts]
+    if labels == _SUBMIT:
+        if not tabbed or foot != new or rules:
+            return None
+        if body[0] == "Review your answers":
+            body = body[1:]
+        return {"kind": "submit", "title": "Submit your answers?", "body": "\n".join(l.strip() for l in body),
+                "options": labels, "raw": [], **whole}
+    if not foot or any(l.startswith(" ") for l in body):
+        return None
+    if not new:  # the old layout's last item, alone under its rule
+        if rules != 1 or opts[-1] != (_EXTRA[1], 1) or any(r for _, r in opts[:-1]):
+            return None
+        labels.pop()
+    elif rules:
+        return None
+    extra = "Type something else" if new else "Type something"
+    ticks = [_MULTI_RE.match(l) for l in labels]
+    multi = all(ticks)
+    if multi != any(ticks) or multi != ended:
+        return None
+    if multi:
+        labels = [t.group(2) for t in ticks]
+    elif not new:
+        extra += "."
+    last = labels.pop() if labels else None
+    if last != extra or not 1 <= len(labels) <= 9:
+        return None
+    if not multi:
+        labels = [l[:-2] if l.endswith(" ✔") else l for l in labels]  # an answer given before
+    if any("  " in l or any(c in l for c in _GLYPHS) for l in labels):
+        return None
+    checked = [i for i, t in enumerate(ticks[:len(labels)]) if t.group(1) == "✔"] if multi else []
+    # The strip does not say which tab is shown: it is the first open one, unless this question is answered already.
+    title = next((t for t, answered in tabs if not answered), "")
+    if tabbed and checked:
+        title = ""
+    q = [_QUOTE_RE.match(l) for l in body]
+    out = {"kind": "multi" if multi else "question", "title": title,
+           "body": "\n".join((m.group(1) if m else l).rstrip() for m, l in zip(q, body)), "options": labels, "raw": [], **whole}
+    if multi:
+        # right goes to the next tab; with no tabs it only moves to the Submit row, which takes an enter
+        out.update(checked=checked, done=["right"] if tabbed else ["right", "enter"])
+    return out
+
+
 def parse_blocked(screen):
     """Recognise the recorded single-choice question screen and tool permission prompts; all else is unknown."""
     perm = parse_permission(screen)
     if perm:
         return perm
+    form = parse_form(screen)
+    if form:
+        return form
     bad = _unknown(screen)
     lines = (screen or "").splitlines()
     heads = [i for i, l in enumerate(lines) if _header_title(l) is not None]
@@ -1418,7 +1552,9 @@ def parse_picker(screen):
 
 
 def _blocked_key(b):
-    return json.dumps([b["kind"], b["title"], b["options"]], ensure_ascii=False)
+    # the submit page always has the same title and options: its answers tell one from the next
+    extra = [b["body"]] if b["kind"] == "submit" else []
+    return json.dumps([b["kind"], b["title"], b["options"], *extra], ensure_ascii=False)
 
 
 def _utc_now():

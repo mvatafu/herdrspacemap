@@ -38,7 +38,7 @@ def test_partial_last_line_is_left_for_next_time(tmp_path):
 def test_poll_is_incremental_and_numbers_events(tmp_path):
     home = make_home(tmp_path)
     one = poll("Demo", 0, home, fake_hc)
-    assert one["version"] == "34" and [e["seq"] for e in one["events"]] == list(range(1, len(one["events"]) + 1))
+    assert one["version"] == "36" and [e["seq"] for e in one["events"]] == list(range(1, len(one["events"]) + 1))
     assert {a["name"] for a in one["agents"]} == {"bolt", "bolt_helper1"}
     assert [r["id"] for a in one["agents"] if a["name"] == "bolt_helper1" for r in a["running"]] == ["s3"]
     two = poll("Demo", one["seq"], home, fake_hc)

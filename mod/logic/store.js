@@ -1,3 +1,4 @@
+import { pageAnswer } from "./compose.js";
 import { normalizeAction } from "./action.js";
 import { noteActivity, dropActivity } from "./activity.js";
 import { replyArrived, workingRows, waitingRows } from "./working.js";
@@ -27,6 +28,23 @@ function insertRow(store, row) {
   while (i > 0 && at(store.rows[i - 1]) > at(row)) i--;
   store.rows.splice(i, 0, row);
   while (store.rows.length > MAX_ROWS) store.rows.shift();
+}
+
+// The next page of a form still open in the feed takes over that form's box: removes the old row and returns the
+// pages before this one as `steps`. The rows themselves are kept, as an answer may still be marked on one after this.
+function takeForm(store, addr, page) {
+  for (let i = store.rows.length - 1; i >= 0; i--) {
+    const r = store.rows[i];
+    if (r.type !== "blocked" || r.addr !== addr) continue;
+    if (r.kind === "unknown" && !r.resolved) continue; // a screen caught half-drawn between two pages
+    if (r.resolved || (r.kind === "submit" && r.answered) || JSON.stringify(r.tabs) !== JSON.stringify(page.tabs)) return {};
+    store.rows = store.rows.filter((x, j) => j < i || x.type !== "blocked" || x.addr !== addr);
+    const steps = [...(r.steps || []), r].filter((p) => p.kind !== "submit" && p.body !== page.body);
+    // the same multi-select read again with ticks on it has no title: `again` is the row that has it
+    const again = page.kind === "multi" && r.body === page.body ? { again: r.again || r } : {};
+    return { ...(steps.length ? { steps } : {}), ...again };
+  }
+  return {};
 }
 
 export const PENDING_MAX_MS = 90000;
@@ -258,9 +276,10 @@ function onEvent(store, e, now, history) {
       return addRow(store, { key: "e" + e.seq, ...e });
     case "blocked": {
       const { blocked, ...rest } = e;
+      const form = blocked?.tabs ? takeForm(store, e.addr, blocked) : {};
       // A new prompt for the same agent replaces the old one even without an unblocked between.
       for (const r of store.rows) if (r.type === "blocked" && r.addr === e.addr && !r.answered) r.superseded = true;
-      return addRow(store, { key: "e" + e.seq, ...rest, ...(blocked || {}) });
+      return addRow(store, { key: "e" + e.seq, ...rest, ...(blocked || {}), ...form });
     }
     case "unblocked":
       for (const r of store.rows) if (r.type === "blocked" && r.agent === e.agent) r.resolved = true;
@@ -354,7 +373,7 @@ export function rowsFor(store, filter, selected = store.selected) {
   const bg = bgRows(store, store.rows);
   const rows = store.rows.map((r) => (r.type === "action" && bg.live.has(r.id) && r.status !== "run" ? { ...r, status: "run", bg: true } : r.type === "action" && bg.live.has(r.id) ? { ...r, bg: true } : r));
   const all = [...mergeByTime(rows, bg.extra), ...store.pending, ...workingRows(store.working, store.doing, store.peek), ...waitingRows(store.agents, Date.now())].filter(
-    (r) => !(r.type === "blocked" && r.resolved && !r.answered),
+    (r) => !(r.type === "blocked" && r.resolved && !r.answered && ![r, ...(r.steps || [])].some(pageAnswer)),
   );
   if (filter === "chat") return all.filter((r) => CHAT.has(r.type) || r.type === "working" || r.type === "waiting");
   if (filter === "a2a") return all.filter((r) => A2A.has(r.type));

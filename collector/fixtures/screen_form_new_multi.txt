@@ -1,0 +1,16 @@
+● ok
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Colour ✔   Size ✔   Toppings ✔   Submit
+
+  Which toppings do you want?
+  ❯ 1. [✔] Cheese
+           Cheese
+    2. [ ] Olives
+           Olives
+    3. [✔] Basil
+           Basil
+    4. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel

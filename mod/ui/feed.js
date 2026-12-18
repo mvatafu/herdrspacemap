@@ -9,7 +9,7 @@ import { sessionTarget } from "../logic/target.js";
 import { activeDraft } from "../logic/draftwait.js";
 import { armed } from "../logic/confirm.js";
 import { filterChips, resolveFilter, filterAgent } from "../logic/filters.js";
-import { splitBlocks, literalMarkdown } from "../logic/blocks.js";
+import { splitBlocks, literalMarkdown, literalChunks } from "../logic/blocks.js";
 import { workingText, spinnerText } from "../logic/working.js";
 import { displayName as D, displayText, replyTail } from "../logic/displayname.js";
 import { P, kindColor } from "./palette.js";
@@ -70,7 +70,9 @@ function bubble(view, t, r, me, body, head) {
 }
 
 // Text exactly as written, line breaks and indentation kept, selectable.
-const literal = (id, text) => TextView.markdown(id, literalMarkdown(text)).raw_html(false).selectable(true);
+// A long text is several views: one very long TextView makes the feed jump (see literalChunks).
+const literal = (id, text) => v_flex().children(literalChunks(text).map((c, i) =>
+  TextView.markdown(i ? `${id}-c${i}` : id, literalMarkdown(c)).raw_html(false).selectable(true)));
 
 function userMsg(view, t, r) {
   return bubble(view, t, r, true, div().text_size(15).line_height(1.65).child(literal("um-" + r.key, r.text)), header(t, "you", ` → ${D(r.agent)} · ${hhmm(r.ts)}`, P.you));

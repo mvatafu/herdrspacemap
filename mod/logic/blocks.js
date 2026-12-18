@@ -35,3 +35,35 @@ export function literalMarkdown(text) {
   }
   return out;
 }
+
+// The app lays out a very long TextView one frame late: the feed shrinks for that frame, which throws the
+// scroll position back up into the long message. So a long text is drawn as several shorter blocks.
+export const LITERAL_MAX = 2000; // escaped characters per block (4000 was still fine when measured)
+
+// Split text at line ends (an over-long line is cut) so each piece's literalMarkdown fits LITERAL_MAX.
+export function literalChunks(text, max = LITERAL_MAX) {
+  const out = [];
+  let cur = null;
+  let size = 0;
+  const add = (piece, n) => {
+    if (cur !== null && size + n + 2 <= max) { cur += "\n" + piece; size += n + 2; return; } // + 2: the line break
+    if (cur !== null) out.push(cur);
+    cur = piece;
+    size = n;
+  };
+  for (const line of String(text ?? "").split("\n")) {
+    const n = literalMarkdown(line).length;
+    if (n <= max) { add(line, n); continue; }
+    let piece = "";
+    let len = 0;
+    for (const ch of line) {
+      const c = ch === "\t" ? 24 : ch === " " ? 6 : ch.length + 1; // the most this character can escape to
+      if (len + c > max) { add(piece, len); piece = ""; len = 0; }
+      piece += ch;
+      len += c;
+    }
+    add(piece, len);
+  }
+  out.push(cur);
+  return out;
+}
